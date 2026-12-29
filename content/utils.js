@@ -234,7 +234,7 @@
                         <div class="cf-modal-spinner"></div>
                         <div class="cf-modal-msg">Auto-finding fastest working stream...</div>
                     </div>
-                    <iframe allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>
+                    <iframe allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="origin"></iframe>
                 </div>
                 <div class="cf-modal-footer">
                     <div class="cf-modal-status" id="cf-modal-status">Scanning stream sources...</div>
