@@ -2,10 +2,21 @@
 
 All notable changes to **Demo - TMDB Streaming** are documented here.
 
+## [1.2.0] - 2026-12-29
+
+### Added
+- **Zero-Friction Auto-Select Source Engine:** Automatically probes all configured sources in parallel on open or episode switch, ranks server-side verified sources fastest-first, and starts the #1 working stream automatically.
+- **Stream Not Available Detection:** Cleanly shows a dedicated **Stream Not Available** overlay (in both Studio Player and In-Page Cinema Modal) whenever no source currently carries the title, instead of forcing manual trial-and-error.
+
+### Changed
+- **Decluttered Single-Row Auto-Source Bar:** Replaced the 9-button server grid with a clean status bar (`Auto-Selected`, latency badge, 1-click `Switch Backup (N)`, `Auto-Find`, and a collapsible `Manual ▾` drawer).
+
+### Fixed
+- Removed redundant legacy `allowfullscreen` attribute alongside `allow="... fullscreen ..."` on iframes to eliminate Chromium extension console warnings.
+
 ## [1.1.0] - 2026-12-29
 
 ### Added
-- **Zero-Friction Auto-Select Source & Not-Available Detection:** Automatically probes all configured sources in parallel on load/episode change, picks the fastest verified working stream automatically, shows a clean **Stream Not Available** screen when no source has the title, and keeps manual sources tucked neatly behind a collapsible `Manual ▾` drawer with 1-click **Switch Backup (`N`)**.
 - **Master Power ON/OFF Toggle:** One-click glowing Power switch right in the Popup header to enable or pause the entire extension, automatically reloading the active tab cleanly and toggling TMDB/IMDb controls, Ad-Shield, and Studio Sniffer.
 - **TMDB Quick Search Tab:** Clean 3-tab Popup (`Home`, `Search`, `Settings`) with instant Movie & TV search (`All` / `Movies` / `TV Shows`). Click a result to open its official TMDB page or click **Play** to launch Studio Player directly.
 - **Cross-Browser Packaging:** Dual Manifest V3 release builds for Chromium (Chrome, Edge, Brave, Opera, Vivaldi, Arc) and Firefox 121+ (Firefox, Zen, Floorp, LibreWolf) with `SHA256SUMS.txt`.

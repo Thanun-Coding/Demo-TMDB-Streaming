@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Demo - TMDB Streaming",
   "short_name": "Demo TMDB",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Adds Pro Watch & Download controls directly on TMDB and IMDb pages with verified live servers, M3U8/MP4 stream sniffer, and custom API support.",
   "permissions": [
     "storage",
