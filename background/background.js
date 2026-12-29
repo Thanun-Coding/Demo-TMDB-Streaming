@@ -143,6 +143,52 @@ async function syncRemoteProviders(overrideUrl) {
     }
 }
 
+const TITLE_VERIFYING_IDS = new Set(['vidlink', 'autoembed', 'twoembed', 'multiembed']);
+
+function evaluateProviderProbeResponse(providerId, status, okHttp, bodyText, frameBlocked) {
+    if (!okHttp || frameBlocked) {
+        return {
+            ok: false,
+            tier: 0,
+            verified: false,
+            reason: frameBlocked ? 'Frame blocked' : `HTTP ${status}`
+        };
+    }
+
+    const head = String(bodyText || '').slice(0, 8000);
+    const titleMatch = head.match(/<title[^>]*>([^<]*)<\/title>/i);
+    const pageTitle = titleMatch ? titleMatch[1].trim() : '';
+    const notFoundText = /media not found|movie not found|episode not found|video unavailable|file was deleted|does not exist|error 404/i.test(head);
+
+    if (notFoundText || /^404\b|not found/i.test(pageTitle)) {
+        return { ok: false, tier: 0, verified: false, reason: 'Title not found' };
+    }
+
+    if (providerId === 'twoembed') {
+        // Real titles render "<Movie/Show Name> (YYYY)" in <title>; missing ones fall back to generic "2Embed.cc - Player"
+        if (/^2embed\.cc\s*-\s*player$/i.test(pageTitle) || !pageTitle) {
+            return { ok: false, tier: 0, verified: false, reason: 'Title not found' };
+        }
+        return { ok: true, tier: 2, verified: true, reason: '' };
+    }
+
+    if (providerId === 'multiembed') {
+        // Real titles return full streaming HTML (>50KB); missing IDs return short error wrapper (~19KB)
+        if (String(bodyText || '').length < 40000) {
+            return { ok: false, tier: 0, verified: false, reason: 'Title not found' };
+        }
+        return { ok: true, tier: 2, verified: true, reason: '' };
+    }
+
+    if (providerId === 'vidlink' || providerId === 'autoembed') {
+        // Both return HTTP 404/500 when missing, HTTP 200 when present
+        return { ok: true, tier: 2, verified: true, reason: '' };
+    }
+
+    // SPA embed shells & custom user servers: online and embeddable
+    return { ok: true, tier: 1, verified: false, reason: '' };
+}
+
 async function probeSingleProvider(provider, sampleParams) {
     const url = Providers.buildEmbedUrl(provider, sampleParams || {
         type: 'movie',
@@ -151,11 +197,11 @@ async function probeSingleProvider(provider, sampleParams) {
         episode: 1
     });
     if (!url) {
-        return { id: provider.id, ok: false, status: 0, ms: 0, error: 'Invalid URL' };
+        return { id: provider.id, name: provider.name, ok: false, tier: 0, verified: false, status: 0, ms: 0, error: 'Invalid URL' };
     }
 
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 7000);
+    const timer = setTimeout(() => ac.abort(), 6500);
     const t0 = Date.now();
     try {
         const resp = await fetch(url, {
@@ -164,24 +210,32 @@ async function probeSingleProvider(provider, sampleParams) {
             signal: ac.signal,
             credentials: 'omit'
         });
+        const bodyText = await resp.text().catch(() => '');
         const ms = Date.now() - t0;
         const xfo = (resp.headers.get('x-frame-options') || '').toUpperCase();
         const csp = resp.headers.get('content-security-policy') || '';
         const frameBlocked = xfo.includes('DENY')
             || xfo.includes('SAMEORIGIN')
             || /frame-ancestors\s+'(none|self)'/i.test(csp);
-        const ok = resp.ok && !frameBlocked;
+
+        const verdict = evaluateProviderProbeResponse(provider.id, resp.status, resp.ok, bodyText, frameBlocked);
         return {
             id: provider.id,
-            ok,
+            name: provider.name,
+            ok: verdict.ok,
+            tier: verdict.tier,
+            verified: verdict.verified,
             status: resp.status,
             ms,
-            error: frameBlocked ? 'Frame blocked' : (resp.ok ? '' : `HTTP ${resp.status}`)
+            error: verdict.reason
         };
     } catch (err) {
         return {
             id: provider.id,
+            name: provider.name,
             ok: false,
+            tier: 0,
+            verified: false,
             status: 0,
             ms: Date.now() - t0,
             error: err.name === 'AbortError' ? 'Timeout' : (err.message || 'Unreachable')
@@ -189,6 +243,42 @@ async function probeSingleProvider(provider, sampleParams) {
     } finally {
         clearTimeout(timer);
     }
+}
+
+async function autoSelectBestProviders(sampleParams, preferredProviderId) {
+    const settings = await Storage.getSettings();
+    const providers = Providers.getProvidersFromSettings(settings);
+    const results = await Promise.all(providers.map((p) => probeSingleProvider(p, sampleParams)));
+
+    // Check whether ALL title-verifying sources explicitly reported the title missing
+    const verifiers = results.filter((r) => TITLE_VERIFYING_IDS.has(r.id));
+    const verifiedOnline = results.filter((r) => r.ok && r.tier === 2);
+    const spaOnline = results.filter((r) => r.ok && r.tier === 1);
+    const allVerifiersRejected = verifiers.length >= 2 && verifiers.every((r) => !r.ok);
+
+    // Rank candidates: Tier 2 (verified title exists) first, then Tier 1 (online SPA), sorted by latency
+    // User's preferred default server gets a gentle boost within the same tier if healthy
+    const prefId = preferredProviderId || settings.defaultProviderId;
+    const rankScore = (r) => {
+        const tierScore = r.tier * 100000;
+        const prefBonus = r.id === prefId ? 400 : 0;
+        return tierScore + prefBonus - Math.min(r.ms || 5000, 9999);
+    };
+
+    const working = [...verifiedOnline, ...spaOnline].sort((a, b) => rankScore(b) - rankScore(a));
+
+    // If every title-verifying provider says this title doesn't exist (and no custom provider verified it),
+    // treat the title as unavailable by default so the user isn't shown broken SPA shells.
+    const available = working.length > 0 && !(allVerifiersRejected && verifiedOnline.length === 0);
+
+    return {
+        available,
+        recommended: available ? working[0] : null,
+        candidates: working,
+        results,
+        allVerifiersRejected,
+        checkedAt: Date.now()
+    };
 }
 
 async function syncMasterEnabledState(settings) {
@@ -637,6 +727,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 };
                 const results = await Promise.all(providers.map((p) => probeSingleProvider(p, sample)));
                 return { results, checkedAt: Date.now() };
+            }
+            case 'AUTO_SELECT_PROVIDER': {
+                const sample = {
+                    type: msg.type === 'tv' ? 'tv' : 'movie',
+                    id: String(msg.id || ''),
+                    season: msg.season || 1,
+                    episode: msg.episode || 1,
+                    imdbId: msg.imdbId || ''
+                };
+                if (!sample.id) {
+                    throw new Error('Missing TMDB ID');
+                }
+                return autoSelectBestProviders(sample, msg.preferredProviderId);
             }
             case 'SYNC_REMOTE_PROVIDERS': {
                 return syncRemoteProviders(msg.url);

@@ -45,8 +45,7 @@
 ## Key Features
 
 - **Seamless TMDB & IMDb Integration:** Injects custom animated **Play Pro & Download** buttons, an **In-Page Theater Modal**, and a custom **Season/Episode Popover Picker** directly onto `themoviedb.org` and `imdb.com` movie & TV pages.
-- **9 Verified Live Stream Sources + Custom Servers:** Switch servers in 1 click without losing episode state (`VidLink Pro`, `VixSrc`, `VidSrc SH`, `VidFast`, `CineSrc`, `Vidy`, `AutoEmbed`, `2Embed`, `SuperEmbed`) or register your own URL templates (`{id}`, `{season}`, `{episode}`, `{imdb}`).
-- **Live Server Health Ping & Auto-Failover:** Click **Ping Servers** to test latency across all sources in parallel (green/amber/red indicators + exact `ms`), or press `N` (**Next Fast**) to jump to the next healthy server automatically.
+- **Zero-Friction Auto-Select Source Engine:** Automatically probes all 9 built-in stream sources in parallel (~1s), ranks verified-available sources fastest-first, and loads the #1 working stream automatically — or cleanly displays **Stream Not Available** when no source has the title. Manual server picking stays tucked cleanly inside a collapsible `Manual ▾` drawer, with 1-click **Switch Backup (`N`)** if you ever want another mirror.
 - **Real-Time Stream Sniffer & Built-In HLS/MP4 Downloader (TMDB / Studio Only):**
   - Scoped strictly to **Studio Player, TMDB, and IMDb** tabs (never listens or spams badges on unrelated websites).
   - Captures `.m3u8`, `.mp4`, `.mkv`, `.webm`, `.mpd`, and `.vtt`/`.srt` subtitle URLs with `Referer` & `Origin` headers automatically.

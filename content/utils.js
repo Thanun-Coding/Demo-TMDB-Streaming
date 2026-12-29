@@ -205,8 +205,9 @@
         if (existing) existing.remove();
 
         const settings = await Storage.getSettings();
-        const providers = Providers.getProvidersFromSettings(settings);
-        let activeProviderId = opts.providerId || settings.defaultProviderId || providers[0].id;
+        let activeProviderId = opts.providerId || settings.defaultProviderId || 'vidlink';
+        let rankedCandidates = [];
+        let candidateIndex = 0;
 
         const backdrop = document.createElement('div');
         backdrop.id = 'cf-cinema-modal';
@@ -229,9 +230,16 @@
                     </div>
                 </div>
                 <div class="cf-modal-stage">
+                    <div class="cf-modal-overlay" id="cf-modal-overlay">
+                        <div class="cf-modal-spinner"></div>
+                        <div class="cf-modal-msg">Auto-finding fastest working stream...</div>
+                    </div>
                     <iframe allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>
                 </div>
-                <div class="cf-modal-servers"></div>
+                <div class="cf-modal-footer">
+                    <div class="cf-modal-status" id="cf-modal-status">Scanning stream sources...</div>
+                    <button class="cf-modal-btn cf-switch-backup" type="button" hidden>Switch Backup</button>
+                </div>
             </div>
         `;
 
@@ -239,11 +247,23 @@
         backdrop.querySelector('.cf-modal-name').textContent = opts.title || `TMDB #${opts.id}`;
 
         const iframe = backdrop.querySelector('iframe');
-        const serversBar = backdrop.querySelector('.cf-modal-servers');
+        const overlay = backdrop.querySelector('#cf-modal-overlay');
+        const overlayMsg = backdrop.querySelector('.cf-modal-msg');
+        const spinner = backdrop.querySelector('.cf-modal-spinner');
+        const statusEl = backdrop.querySelector('#cf-modal-status');
+        const switchBtn = backdrop.querySelector('.cf-switch-backup');
 
-        function setServer(pid) {
-            activeProviderId = pid;
-            const prov = Providers.findProvider(pid, settings.customProviders, settings.remoteProviders, settings.remoteDisabledIds);
+        function loadCandidate(idx) {
+            const candidate = rankedCandidates[idx];
+            if (!candidate) return;
+            candidateIndex = idx;
+            activeProviderId = candidate.id;
+            const prov = Providers.findProvider(
+                candidate.id,
+                settings.customProviders,
+                settings.remoteProviders,
+                settings.remoteDisabledIds
+            );
             const url = Providers.buildEmbedUrl(prov, {
                 type: opts.type,
                 id: opts.id,
@@ -251,21 +271,12 @@
                 episode: opts.episode || 1,
                 imdbId: opts.imdbId || ''
             });
+            overlay.style.display = 'none';
             iframe.src = url;
-            serversBar.querySelectorAll('.cf-srv-chip').forEach((chip) => {
-                chip.classList.toggle('active', chip.dataset.pid === pid);
-            });
+            const tag = candidate.verified ? `${candidate.ms}ms · Verified` : `${candidate.ms}ms · Online`;
+            statusEl.textContent = `Auto-Selected: ${prov.name} (${tag})`;
+            switchBtn.hidden = rankedCandidates.length < 2;
         }
-
-        providers.forEach((p) => {
-            const chip = document.createElement('button');
-            chip.type = 'button';
-            chip.className = 'cf-srv-chip';
-            chip.dataset.pid = p.id;
-            chip.textContent = p.name;
-            chip.addEventListener('click', () => setServer(p.id));
-            serversBar.appendChild(chip);
-        });
 
         function closeModal() {
             document.removeEventListener('keydown', onEsc);
@@ -284,10 +295,39 @@
             openStudioPlayer(Object.assign({}, opts, { providerId: activeProviderId }));
             closeModal();
         });
+        switchBtn.addEventListener('click', () => {
+            if (rankedCandidates.length > 1) {
+                loadCandidate((candidateIndex + 1) % rankedCandidates.length);
+            }
+        });
         document.addEventListener('keydown', onEsc);
 
         document.body.appendChild(backdrop);
-        setServer(activeProviderId);
+
+        try {
+            const res = await sendBg({
+                action: 'AUTO_SELECT_PROVIDER',
+                type: opts.type,
+                id: opts.id,
+                season: opts.season || 1,
+                episode: opts.episode || 1,
+                imdbId: opts.imdbId || '',
+                preferredProviderId: activeProviderId
+            });
+            rankedCandidates = Array.isArray(res.candidates) ? res.candidates : [];
+            if (!res.available || !rankedCandidates.length) {
+                spinner.style.display = 'none';
+                overlayMsg.textContent = 'Stream Not Available — No working source found for this title.';
+                statusEl.textContent = '0 working sources available';
+                switchBtn.hidden = true;
+                return;
+            }
+            loadCandidate(0);
+        } catch (_) {
+            // Fallback cleanly if auto-probe messaging failed
+            rankedCandidates = [{ id: activeProviderId, name: activeProviderId, ms: 0, verified: false }];
+            loadCandidate(0);
+        }
     }
 
     async function launchAccordingToMode(opts) {

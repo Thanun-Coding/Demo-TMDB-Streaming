@@ -17,7 +17,10 @@
         providerId: 'vidlink',
         settings: null,
         providers: [],
-        healthMap: new Map(), // id -> { ok, ms, status, error, checking }
+        rankedCandidates: [], // Verified & online candidates sorted best-first
+        triedIds: new Set(),
+        healthMap: new Map(), // id -> { ok, tier, verified, ms, status, error, checking }
+        manualOpen: false,
         details: null,
         zeroKeyMode: false,
         seasonsMap: new Map(),
@@ -42,10 +45,20 @@
         iframe: document.getElementById('stream-iframe'),
         loader: document.getElementById('player-loader'),
         loaderText: document.getElementById('loader-text'),
+        unavailableBox: document.getElementById('stream-unavailable'),
+        unavailTitle: document.getElementById('unavail-title'),
+        unavailDesc: document.getElementById('unavail-desc'),
+        btnRetryAuto: document.getElementById('btn-retry-auto'),
+        btnForceManual: document.getElementById('btn-force-manual'),
+        autoStatusDot: document.getElementById('auto-status-dot'),
+        autoSourceBadge: document.getElementById('auto-source-badge'),
+        autoOnlineCount: document.getElementById('auto-online-count'),
         serverPills: document.getElementById('server-pills'),
         activeServerHint: document.getElementById('active-server-hint'),
         btnHealthPing: document.getElementById('btn-health-ping'),
         btnNextServer: document.getElementById('btn-next-server'),
+        btnToggleManual: document.getElementById('btn-toggle-manual'),
+        manualToggleLabel: document.getElementById('manual-toggle-label'),
         episodesPanel: document.getElementById('episodes-panel'),
         seasonPills: document.getElementById('season-pills'),
         episodesGrid: document.getElementById('episodes-grid'),
@@ -198,11 +211,41 @@
         });
     }
 
+    function showUnavailableState(reasonText) {
+        el.loader.classList.add('hidden');
+        el.iframe.src = 'about:blank';
+        el.unavailableBox.hidden = false;
+        el.unavailTitle.textContent = state.type === 'tv'
+            ? `Episode S${String(state.season).padStart(2, '0')}E${String(state.episode).padStart(2, '0')} Not Available`
+            : 'Stream Not Available';
+        el.unavailDesc.textContent = reasonText || `Checked ${state.providers.length} sources — none currently have a working stream for this title.`;
+        el.autoStatusDot.className = 'dot-indicator dot-rose';
+        el.activeServerHint.textContent = 'No working stream found';
+        el.autoSourceBadge.hidden = true;
+        el.autoOnlineCount.textContent = `0/${state.providers.length} verified`;
+    }
+
+    function updateAutoStatusBar(provider, health) {
+        el.unavailableBox.hidden = true;
+        if (health && health.ok) {
+            el.autoStatusDot.className = health.ms > 1300 ? 'dot-indicator dot-cyan' : 'dot-indicator dot-emerald';
+            el.activeServerHint.textContent = `Auto-Selected: ${provider.name}`;
+            el.autoSourceBadge.hidden = false;
+            el.autoSourceBadge.textContent = health.verified ? `${health.ms}ms · Verified` : `${health.ms}ms · Online`;
+        } else {
+            el.autoStatusDot.className = 'dot-indicator dot-cyan';
+            el.activeServerHint.textContent = `Source: ${provider.name}`;
+            el.autoSourceBadge.hidden = true;
+        }
+        const workingCount = state.rankedCandidates.length;
+        el.autoOnlineCount.textContent = workingCount > 0 ? `${workingCount}/${state.providers.length} available` : '';
+    }
+
     async function loadStreamInIframe(clearOldStreams) {
         const provider = getActiveProvider();
         const embedUrl = getCurrentEmbedUrl();
         if (!embedUrl) {
-            showToast('Invalid stream URL configuration', true);
+            showUnavailableState('Invalid stream URL configuration.');
             return;
         }
 
@@ -210,9 +253,11 @@
             sendBg({ action: 'CLEAR_TAB_STREAMS', tabId: state.tabId }).catch(() => {});
         }
 
+        el.unavailableBox.hidden = true;
         el.loader.classList.remove('hidden');
         el.loaderText.textContent = `Loading ${provider.name}...`;
-        el.activeServerHint.textContent = `Active: ${provider.name}`;
+        updateAutoStatusBar(provider, state.healthMap.get(provider.id));
+        state.triedIds.add(provider.id);
 
         el.iframe.src = 'about:blank';
         requestAnimationFrame(() => {
@@ -223,6 +268,53 @@
         updateUrlBar();
         renderServerPills();
         saveCurrentHistory();
+    }
+
+    async function autoFindAndLoadBestSource(clearOldStreams, preferredId) {
+        el.unavailableBox.hidden = true;
+        el.loader.classList.remove('hidden');
+        el.loaderText.textContent = `Scanning ${state.providers.length} sources for best stream...`;
+        el.autoStatusDot.className = 'dot-indicator dot-cyan pulse';
+        el.activeServerHint.textContent = 'Auto-finding working stream...';
+        el.autoSourceBadge.hidden = true;
+        el.btnHealthPing.disabled = true;
+
+        state.triedIds = new Set();
+        state.providers.forEach((p) => state.healthMap.set(p.id, { checking: true }));
+        renderServerPills();
+
+        try {
+            const res = await sendBg({
+                action: 'AUTO_SELECT_PROVIDER',
+                type: state.type,
+                id: state.id,
+                season: state.season,
+                episode: state.episode,
+                imdbId: state.imdbId,
+                preferredProviderId: preferredId || ''
+            });
+
+            (res.results || []).forEach((r) => state.healthMap.set(r.id, r));
+            state.rankedCandidates = Array.isArray(res.candidates) ? res.candidates : [];
+            renderServerPills();
+
+            if (!res.available || !res.recommended) {
+                const msg = res.allVerifiersRejected
+                    ? `Checked ${state.providers.length} sources — this title does not appear to have a working stream available yet.`
+                    : `All ${state.providers.length} stream sources are currently unreachable.`;
+                showUnavailableState(msg);
+                return;
+            }
+
+            state.providerId = res.recommended.id;
+            await loadStreamInIframe(clearOldStreams);
+        } catch (err) {
+            // Fallback gracefully to default provider if background probe fails
+            state.rankedCandidates = state.providers.map((p) => ({ id: p.id, name: p.name, ok: true }));
+            await loadStreamInIframe(clearOldStreams);
+        } finally {
+            el.btnHealthPing.disabled = false;
+        }
     }
 
     async function saveCurrentHistory() {
@@ -293,55 +385,37 @@
     }
 
     async function runHealthPing() {
-        if (!state.providers.length) return;
-        el.btnHealthPing.disabled = true;
-        el.btnHealthPing.textContent = 'Pinging...';
-        state.providers.forEach((p) => state.healthMap.set(p.id, { checking: true }));
-        renderServerPills();
-
-        try {
-            const data = await sendBg({
-                action: 'PROBE_PROVIDERS_HEALTH',
-                type: state.type,
-                id: state.id || '27205',
-                season: state.season,
-                episode: state.episode,
-                imdbId: state.imdbId
-            });
-            let aliveCount = 0;
-            (data.results || []).forEach((r) => {
-                state.healthMap.set(r.id, r);
-                if (r.ok) aliveCount++;
-            });
-            renderServerPills();
-            showToast(`Server check done: ${aliveCount}/${state.providers.length} online!`);
-        } catch (err) {
-            showToast(`Health check failed: ${err.message}`, true);
-        } finally {
-            el.btnHealthPing.disabled = false;
-            el.btnHealthPing.textContent = 'Ping Servers';
-        }
+        await autoFindAndLoadBestSource(true, '');
     }
 
     function switchToNextWorkingServer() {
-        if (state.providers.length < 2) return;
-        const currIdx = state.providers.findIndex((p) => p.id === state.providerId);
-        // Prefer healthy servers if ping results exist, otherwise cycle cleanly
-        for (let step = 1; step <= state.providers.length; step++) {
-            const candidate = state.providers[(currIdx + step) % state.providers.length];
-            const health = state.healthMap.get(candidate.id);
-            if (!health || health.ok) {
-                state.providerId = candidate.id;
-                loadStreamInIframe(true);
-                showToast(`Switched to ${candidate.name}`);
+        const pool = state.rankedCandidates.length
+            ? state.rankedCandidates
+            : state.providers.filter((p) => {
+                const h = state.healthMap.get(p.id);
+                return !h || h.ok;
+            });
+
+        if (!pool.length) {
+            showUnavailableState('No working backup sources available for this title.');
+            showToast('No working backup sources found', true);
+            return;
+        }
+
+        // First try an untried ranked backup, then cycle cleanly through verified pool
+        let next = pool.find((c) => c.id !== state.providerId && !state.triedIds.has(c.id));
+        if (!next) {
+            const currIdx = pool.findIndex((c) => c.id === state.providerId);
+            if (pool.length === 1) {
+                showToast(`Only ${pool[0].name} is currently online for this title.`);
                 return;
             }
+            next = pool[(currIdx + 1) % pool.length];
         }
-        // Fallback if all marked down
-        const next = state.providers[(currIdx + 1) % state.providers.length];
+
         state.providerId = next.id;
         loadStreamInIframe(true);
-        showToast(`Switched to ${next.name}`);
+        showToast(`Switched to backup: ${next.name}`);
     }
 
     // ==================== METADATA & ZERO-KEY FALLBACK ====================
@@ -495,7 +569,7 @@
                 card.classList.add('active');
                 updateHeaderMeta();
                 updatePrevNextButtons();
-                loadStreamInIframe(true);
+                autoFindAndLoadBestSource(true, state.providerId);
             });
             el.episodesGrid.appendChild(card);
         });
@@ -529,7 +603,7 @@
             pill.textContent = s.season_number === 0 ? 'Specials' : `S${s.season_number}`;
             pill.addEventListener('click', () => {
                 state.episode = 1;
-                loadSeasonEpisodes(s.season_number).then(() => loadStreamInIframe(true));
+                loadSeasonEpisodes(s.season_number).then(() => autoFindAndLoadBestSource(true, state.providerId));
             });
             el.seasonPills.appendChild(pill);
         });
@@ -540,7 +614,7 @@
         if (idx > 0) {
             state.episode = state.currentEpisodes[idx - 1].episode_number;
             loadSeasonEpisodes(state.season);
-            loadStreamInIframe(true);
+            autoFindAndLoadBestSource(true, state.providerId);
         }
     }
 
@@ -549,7 +623,7 @@
         if (idx >= 0 && idx < state.currentEpisodes.length - 1) {
             state.episode = state.currentEpisodes[idx + 1].episode_number;
             loadSeasonEpisodes(state.season);
-            loadStreamInIframe(true);
+            autoFindAndLoadBestSource(true, state.providerId);
         }
     }
 
@@ -931,6 +1005,19 @@
         el.btnReload.addEventListener('click', () => loadStreamInIframe(false));
         el.btnHealthPing.addEventListener('click', runHealthPing);
         el.btnNextServer.addEventListener('click', switchToNextWorkingServer);
+        el.btnRetryAuto.addEventListener('click', () => autoFindAndLoadBestSource(true, ''));
+        el.btnForceManual.addEventListener('click', () => {
+            state.manualOpen = true;
+            el.serverPills.hidden = false;
+            el.manualToggleLabel.textContent = 'Manual ▴';
+            el.unavailableBox.hidden = true;
+            loadStreamInIframe(false);
+        });
+        el.btnToggleManual.addEventListener('click', () => {
+            state.manualOpen = !state.manualOpen;
+            el.serverPills.hidden = !state.manualOpen;
+            el.manualToggleLabel.textContent = state.manualOpen ? 'Manual ▴' : 'Manual ▾';
+        });
 
         el.btnLightsOut.addEventListener('click', () => toggleLightsOut());
         el.lightsOutVeil.addEventListener('click', () => toggleLightsOut(false));
@@ -1138,8 +1225,8 @@
         el.btnBookmark.classList.toggle('active', state.bookmarked);
         el.bookmarkLabel.textContent = state.bookmarked ? 'Saved' : 'Save';
 
-        // Load iframe immediately without blocking on TMDB metadata
-        loadStreamInIframe(false);
+        // Automatically scan all configured sources and load the fastest verified stream (or show Not Available)
+        autoFindAndLoadBestSource(false, params.get('provider') || state.settings.defaultProviderId);
 
         // Fetch TMDB metadata & episodes with automatic Zero-Key Fallback
         try {

@@ -279,6 +279,61 @@
     display: block;
 }
 
+.cf-modal-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: radial-gradient(circle at center, rgba(16, 25, 48, 0.96), rgba(5, 8, 18, 0.98));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
+}
+
+.cf-modal-spinner {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 3px solid rgba(0, 229, 255, 0.16);
+    border-top-color: #00e5ff;
+    border-right-color: #7c4dff;
+    animation: cfSpin 0.85s linear infinite;
+}
+
+@keyframes cfSpin {
+    to { transform: rotate(360deg); }
+}
+
+.cf-modal-msg {
+    font-size: 14px;
+    font-weight: 700;
+    color: #dbe6ff;
+    max-width: 420px;
+}
+
+.cf-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 16px;
+    border-top: 1px solid rgba(130, 175, 255, 0.14);
+    background: rgba(5, 8, 18, 0.72);
+}
+
+.cf-modal-status {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #00e676;
+}
+
+.cf-switch-backup[hidden] {
+    display: none;
+}
+
 .cf-modal-servers {
     display: flex;
     gap: 7px;

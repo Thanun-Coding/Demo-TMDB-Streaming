@@ -1036,6 +1036,107 @@ body.lights-out .player-frame-wrap {
     box-shadow: 0 0 90px rgba(0, 229, 255, 0.16), 0 30px 90px rgba(0, 0, 0, 0.9);
 }
 
+/* Stream Unavailable State Overlay */
+.stream-unavailable {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background: radial-gradient(circle at center, rgba(24, 14, 42, 0.96), rgba(5, 8, 18, 0.98));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 28px;
+    gap: 12px;
+}
+
+.stream-unavailable[hidden] {
+    display: none;
+}
+
+.unavail-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: rgba(255, 64, 129, 0.14);
+    border: 1px solid rgba(255, 64, 129, 0.45);
+    color: #ff80ab;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 32px rgba(255, 64, 129, 0.22);
+}
+
+.unavail-icon svg {
+    width: 28px;
+    height: 28px;
+}
+
+.stream-unavailable h2 {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+.stream-unavailable p {
+    font-size: 13px;
+    color: var(--text-secondary);
+    max-width: 420px;
+}
+
+.unavail-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+/* Clean Single-Row Auto-Source Bar */
+.auto-source-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.auto-source-status {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.auto-source-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.dot-rose {
+    background: var(--rose);
+    box-shadow: 0 0 10px var(--rose);
+}
+
+.cf-btn-sm {
+    height: 34px;
+    padding: 0 11px;
+    font-size: 12px;
+}
+
+.server-pills[hidden] {
+    display: none;
+}
+
+.server-pills {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(130, 175, 255, 0.12);
+}
+
 .server-head-tools {
     display: flex;
     align-items: center;

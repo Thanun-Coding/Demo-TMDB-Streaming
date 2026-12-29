@@ -73,7 +73,18 @@
                 <div class="player-frame-wrap" id="player-frame-wrap">
                     <div class="player-loader" id="player-loader">
                         <div class="loader-ring"></div>
-                        <span id="loader-text">Connecting stream server...</span>
+                        <span id="loader-text">Auto-finding fastest working stream...</span>
+                    </div>
+                    <div class="stream-unavailable" id="stream-unavailable" hidden>
+                        <div class="unavail-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                        </div>
+                        <h2 id="unavail-title">Stream Not Available</h2>
+                        <p id="unavail-desc">None of the configured sources currently have a working stream for this title.</p>
+                        <div class="unavail-actions">
+                            <button class="cf-btn cf-btn-primary" id="btn-retry-auto" type="button">Retry Auto-Find</button>
+                            <button class="cf-btn cf-btn-ghost" id="btn-force-manual" type="button">Try Manual Sources</button>
+                        </div>
                     </div>
                     <iframe
                         id="stream-iframe"
@@ -83,24 +94,28 @@
                     ></iframe>
                 </div>
 
-                <!-- Multi-Source Instant Server Switcher -->
+                <!-- Clean Auto-Select Source Bar (Manual Drawer Collapsed by Default) -->
                 <div class="panel-card server-dock">
-                    <div class="panel-head">
-                        <div class="panel-title">
-                            <span class="dot-indicator dot-cyan"></span>
-                            <span>Stream Sources</span>
+                    <div class="auto-source-bar">
+                        <div class="auto-source-status">
+                            <span class="dot-indicator dot-emerald" id="auto-status-dot"></span>
+                            <span class="auto-source-label" id="active-server-hint">Auto-finding best stream...</span>
+                            <span class="meta-pill" id="auto-source-badge" hidden>Verified</span>
+                            <span class="hint-chip" id="auto-online-count"></span>
                         </div>
                         <div class="server-head-tools">
-                            <span class="hint-chip" id="active-server-hint">Press 1–9 or N to switch</span>
-                            <button class="cf-btn cf-btn-mini" id="btn-health-ping" type="button" title="Ping all servers for live status & latency">
-                                <span>Ping Servers</span>
+                            <button class="cf-btn cf-btn-mini" id="btn-next-server" type="button" title="Switch to next verified backup source (N)">
+                                <span>Switch Backup (N)</span>
                             </button>
-                            <button class="cf-btn cf-btn-mini" id="btn-next-server" type="button" title="Switch to next working server (N)">
-                                <span>Next Fast (N)</span>
+                            <button class="cf-btn cf-btn-ghost cf-btn-sm" id="btn-health-ping" type="button" title="Re-scan and pick fastest working source">
+                                <span>Auto-Find</span>
+                            </button>
+                            <button class="cf-btn cf-btn-ghost cf-btn-sm" id="btn-toggle-manual" type="button" title="Show or hide manual server list">
+                                <span id="manual-toggle-label">Manual ▾</span>
                             </button>
                         </div>
                     </div>
-                    <div class="server-pills" id="server-pills"></div>
+                    <div class="server-pills" id="server-pills" hidden></div>
                 </div>
 
                 <!-- TV Show Season & Episode Studio -->
