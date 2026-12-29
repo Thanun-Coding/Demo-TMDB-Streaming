@@ -21,14 +21,9 @@ let snifferEnabledCache = true;
 function isAllowedSnifferUrl(urlStr) {
     if (!urlStr || typeof urlStr !== 'string') return false;
     try {
+        // Strictly sniff streams ONLY inside our own Studio Player page
         const playerPrefix = chrome.runtime.getURL('player/player.html');
-        if (urlStr.startsWith(playerPrefix)) return true;
-        const parsed = new URL(urlStr);
-        const host = parsed.hostname.toLowerCase();
-        return host === 'www.themoviedb.org'
-            || host === 'themoviedb.org'
-            || host === 'www.imdb.com'
-            || host === 'imdb.com';
+        return urlStr.startsWith(playerPrefix);
     } catch (_) {
         return false;
     }
@@ -36,11 +31,21 @@ function isAllowedSnifferUrl(urlStr) {
 
 function hydrateOpenTabUrls() {
     if (!chrome.tabs || !chrome.tabs.query) return;
+    try {
+        chrome.action.setBadgeText({ text: '' });
+    } catch (_) {
+        // Ignore
+    }
     chrome.tabs.query({}, (tabs) => {
         if (chrome.runtime.lastError || !Array.isArray(tabs)) return;
         tabs.forEach((t) => {
-            if (t && t.id !== undefined && t.url) {
-                tabUrls.set(t.id, t.url);
+            if (t && t.id !== undefined) {
+                if (t.url) tabUrls.set(t.id, t.url);
+                try {
+                    chrome.action.setBadgeText({ tabId: t.id, text: '' });
+                } catch (_) {
+                    // Ignore
+                }
             }
         });
     });
@@ -236,18 +241,11 @@ async function persistTabStreams() {
     await sessionStorageSet({ cf_tab_streams: obj });
 }
 
-function updateTabBadge(tabId, count) {
+function updateTabBadge(tabId) {
+    // Keep the browser toolbar icon clean at all times; stream count is shown inside Studio Player.
     if (tabId < 0) return;
     try {
-        if (count > 0) {
-            chrome.action.setBadgeText({ tabId, text: count > 99 ? '99+' : String(count) });
-            chrome.action.setBadgeBackgroundColor({ tabId, color: '#00d4ff' });
-            if (chrome.action.setBadgeTextColor) {
-                chrome.action.setBadgeTextColor({ tabId, color: '#04121f' });
-            }
-        } else {
-            chrome.action.setBadgeText({ tabId, text: '' });
-        }
+        chrome.action.setBadgeText({ tabId, text: '' });
     } catch (_) {
         // Tab may already be closed
     }
