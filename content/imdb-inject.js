@@ -73,12 +73,19 @@
         return true;
     }
 
-    CF.watchDomUntilInjected(() => {
-        const h1 = document.querySelector('h1[data-testid="hero__pageTitle"]') || document.querySelector('h1');
-        if (h1) {
-            resolveAndInjectImdb();
-            return true;
+    CF.bindMasterToggleLifecycle(
+        () => {
+            CF.watchDomUntilInjected(() => {
+                const h1 = document.querySelector('h1[data-testid="hero__pageTitle"]') || document.querySelector('h1');
+                if (h1) {
+                    resolveAndInjectImdb();
+                    return true;
+                }
+                return false;
+            });
+        },
+        () => {
+            started = false;
         }
-        return false;
-    });
+    );
 })();

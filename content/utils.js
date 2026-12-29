@@ -360,6 +360,42 @@
         });
     }
 
+    function removeAllInjectedUi() {
+        ['cf-movie-dock', 'cf-tv-dock', 'cf-imdb-dock', 'cf-cinema-modal'].forEach((id) => {
+            const node = document.getElementById(id);
+            if (node) node.remove();
+        });
+        document.querySelectorAll('.cf-injected-item').forEach((li) => li.remove());
+    }
+
+    function bindMasterToggleLifecycle(onEnable, onDisable) {
+        let isEnabled = false;
+
+        async function apply(enabled) {
+            if (enabled === isEnabled) return;
+            isEnabled = enabled;
+            if (enabled) {
+                if (typeof onEnable === 'function') onEnable();
+            } else {
+                removeAllInjectedUi();
+                if (typeof onDisable === 'function') onDisable();
+            }
+        }
+
+        Storage.getSettings().then((s) => {
+            apply(s.extensionEnabled !== false);
+        });
+
+        if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+            chrome.storage.onChanged.addListener((changes, area) => {
+                if (area === 'local' && changes[Storage.STORAGE_KEYS.SETTINGS]) {
+                    const next = changes[Storage.STORAGE_KEYS.SETTINGS].newValue || {};
+                    apply(next.extensionEnabled !== false);
+                }
+            });
+        }
+    }
+
     root.CineForgeContent = {
         getTmdbIdFromUrl,
         getImdbIdFromUrl,
@@ -373,6 +409,8 @@
         openCinemaModal,
         launchAccordingToMode,
         insertIntoTmdbActionBar,
-        watchDomUntilInjected
+        watchDomUntilInjected,
+        removeAllInjectedUi,
+        bindMasterToggleLifecycle
     };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

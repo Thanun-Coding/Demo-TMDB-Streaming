@@ -55,7 +55,7 @@
 - **Popup Quick TMDB Search:** Instantly search any Movie or TV Show name from the Popup (`All` / `Movies` / `TV Shows`) — click a title to open its official TMDB page, or click **Play** to jump straight into Studio Player.
 - **Zero-Key Fallback + Custom TMDB API Switcher:** Works immediately out of the box, supports pasting your own free TMDB v4 Bearer Token or v3 API Key anytime under **Settings**, and falls back to same-origin TMDB DOM scraping if API access is unavailable.
 - **Remote Server List Sync & Safe JSON Backup:** Connect any `https://` raw JSON URL (see [`servers.sample.json`](servers.sample.json)) to hot-patch server domains or disable dead sources remotely, and export/import Watchlist, Continue Watching, and Custom Servers cleanly as `.json`.
-- **Cinema Lights-Out Mode & Ad-Shield:** Manifest V3 `declarativeNetRequest` pop-under blocker, optional iframe Sandbox toggle, and full keyboard control.
+- **Cinema Lights-Out Mode, Master Power Toggle & Ad-Shield:** Instant **ON/OFF** master switch in the Popup header (live-toggles TMDB/IMDb controls & shields without refreshing), Manifest V3 `declarativeNetRequest` pop-under blocker, optional iframe Sandbox toggle, and full keyboard control.
 
 ---
 

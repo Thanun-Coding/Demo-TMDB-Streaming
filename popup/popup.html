@@ -22,8 +22,17 @@
                     <div class="brand-sub" id="api-mode-mini">TMDB · Default API</div>
                 </div>
             </div>
-            <span class="live-pill" id="live-srv-count">9 Sources</span>
+            <button class="power-toggle on" id="btn-master-power" type="button" role="switch" aria-checked="true" title="Enable / Disable Extension">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+                <span id="power-toggle-label">ON</span>
+            </button>
         </header>
+
+        <!-- Paused Banner (visible only when Master Power is OFF) -->
+        <div class="paused-banner" id="paused-banner" hidden>
+            <span>Extension is <strong>OFF</strong> — TMDB/IMDb controls &amp; shields paused</span>
+            <button class="paused-resume-btn" id="btn-quick-resume" type="button">Turn ON</button>
+        </div>
 
         <!-- Custom Animated 3-Tab Bar (Home, Search, Settings) -->
         <nav class="tab-nav tab-nav-3" id="tab-nav">

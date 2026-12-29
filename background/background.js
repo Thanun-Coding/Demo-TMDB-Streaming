@@ -16,6 +16,7 @@ const REMOTE_SYNC_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 const tabStreams = new Map();
 const tabUrls = new Map();
 const pendingReqHeaders = new Map();
+let extensionEnabledCache = true;
 let snifferEnabledCache = true;
 
 function isAllowedSnifferUrl(urlStr) {
@@ -190,11 +191,25 @@ async function probeSingleProvider(provider, sampleParams) {
     }
 }
 
+async function syncMasterEnabledState(settings) {
+    extensionEnabledCache = settings.extensionEnabled !== false;
+    snifferEnabledCache = extensionEnabledCache && settings.snifferEnabled !== false;
+    await syncAdShieldRules(extensionEnabledCache && settings.adShieldEnabled !== false);
+    try {
+        chrome.action.setTitle({
+            title: extensionEnabledCache
+                ? 'Demo - TMDB Streaming'
+                : 'Demo - TMDB Streaming (OFF)'
+        });
+    } catch (_) {
+        // Ignore
+    }
+}
+
 async function initServiceWorker() {
     hydrateOpenTabUrls();
     const settings = await Storage.getSettings();
-    snifferEnabledCache = settings.snifferEnabled !== false;
-    await syncAdShieldRules(settings.adShieldEnabled !== false);
+    await syncMasterEnabledState(settings);
 
     // Auto-refresh remote provider list in background if stale (> 6h)
     if (settings.remoteProvidersUrl && (Date.now() - (settings.remoteProvidersUpdatedAt || 0) > REMOTE_SYNC_TTL_MS)) {
@@ -228,8 +243,7 @@ initServiceWorker();
 chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === 'local' && changes[Storage.STORAGE_KEYS.SETTINGS]) {
         const next = changes[Storage.STORAGE_KEYS.SETTINGS].newValue || {};
-        snifferEnabledCache = next.snifferEnabled !== false;
-        syncAdShieldRules(next.adShieldEnabled !== false);
+        syncMasterEnabledState(next);
     }
 });
 
@@ -309,7 +323,7 @@ function attachWebRequestListeners() {
     const filter = { urls: ['http://*/*', 'https://*/*'] };
 
     const onBeforeSend = (details) => {
-        if (!snifferEnabledCache || details.tabId < 0) return;
+        if (!extensionEnabledCache || !snifferEnabledCache || details.tabId < 0) return;
         if (tabUrls.has(details.tabId) && !isAllowedSnifferUrl(tabUrls.get(details.tabId))) return;
         const referer = extractHeaderValue(details.requestHeaders, 'referer');
         const origin = extractHeaderValue(details.requestHeaders, 'origin');
@@ -352,7 +366,7 @@ function attachWebRequestListeners() {
     };
 
     const onHeadersRec = (details) => {
-        if (!snifferEnabledCache || details.tabId < 0) return;
+        if (!extensionEnabledCache || !snifferEnabledCache || details.tabId < 0) return;
         if (tabUrls.has(details.tabId) && !isAllowedSnifferUrl(tabUrls.get(details.tabId))) {
             pendingReqHeaders.delete(details.requestId);
             return;

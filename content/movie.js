@@ -53,5 +53,7 @@
         return CF.insertIntoTmdbActionBar(dock);
     }
 
-    CF.watchDomUntilInjected(injectMovieControls);
+    CF.bindMasterToggleLifecycle(() => {
+        CF.watchDomUntilInjected(injectMovieControls);
+    });
 })();

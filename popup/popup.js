@@ -18,7 +18,10 @@
 
     const el = {
         apiModeMini: document.getElementById('api-mode-mini'),
-        liveSrvCount: document.getElementById('live-srv-count'),
+        btnMasterPower: document.getElementById('btn-master-power'),
+        powerToggleLabel: document.getElementById('power-toggle-label'),
+        pausedBanner: document.getElementById('paused-banner'),
+        btnQuickResume: document.getElementById('btn-quick-resume'),
         tabNav: document.getElementById('tab-nav'),
         librarySubtabs: document.getElementById('library-subtabs'),
         libraryList: document.getElementById('library-list'),
@@ -306,9 +309,18 @@
         }
     }
 
+    function renderMasterPowerState() {
+        const enabled = state.settings.extensionEnabled !== false;
+        el.btnMasterPower.classList.toggle('on', enabled);
+        el.btnMasterPower.classList.toggle('off', !enabled);
+        el.btnMasterPower.setAttribute('aria-checked', String(enabled));
+        el.powerToggleLabel.textContent = enabled ? 'ON' : 'OFF';
+        el.pausedBanner.hidden = enabled;
+        document.body.classList.toggle('ext-disabled', !enabled);
+    }
+
     function renderServerDropdown() {
         const providers = Providers.getProvidersFromSettings(state.settings);
-        el.liveSrvCount.textContent = `${providers.length} Sources`;
         const current = Providers.findProvider(
             state.settings.defaultProviderId,
             state.settings.customProviders,
@@ -370,6 +382,7 @@
     }
 
     function syncControlsFromSettings() {
+        renderMasterPowerState();
         el.openModeControl.querySelectorAll('.seg-btn').forEach((btn) => {
             btn.classList.toggle('active', btn.dataset.mode === state.settings.openMode);
         });
@@ -382,6 +395,21 @@
     }
 
     function bindEvents() {
+        const setMasterPower = async (nextEnabled) => {
+            state.settings = await Storage.saveSettings({ extensionEnabled: Boolean(nextEnabled) });
+            renderMasterPowerState();
+            showToast(nextEnabled ? 'Extension ON' : 'Extension OFF (Paused)');
+        };
+
+        el.btnMasterPower.addEventListener('click', () => {
+            const currentlyOn = state.settings.extensionEnabled !== false;
+            setMasterPower(!currentlyOn);
+        });
+
+        el.btnQuickResume.addEventListener('click', () => {
+            setMasterPower(true);
+        });
+
         el.tabNav.addEventListener('click', (e) => {
             const btn = e.target.closest('.tab-btn');
             if (btn) switchTab(btn.dataset.tab);

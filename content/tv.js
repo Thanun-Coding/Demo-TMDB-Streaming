@@ -189,16 +189,23 @@
         return true;
     }
 
-    CF.watchDomUntilInjected(() => {
-        if (document.getElementById('cf-tv-dock')) return true;
-        const hasAnchor = document.querySelector('ul.auto.actions')
-            || document.querySelector('.play_trailer')
-            || document.querySelector('.watchlist')
-            || document.querySelector('div.trailer.ml-2');
-        if (hasAnchor) {
-            injectTvControls();
-            return true;
+    CF.bindMasterToggleLifecycle(
+        () => {
+            CF.watchDomUntilInjected(() => {
+                if (document.getElementById('cf-tv-dock')) return true;
+                const hasAnchor = document.querySelector('ul.auto.actions')
+                    || document.querySelector('.play_trailer')
+                    || document.querySelector('.watchlist')
+                    || document.querySelector('div.trailer.ml-2');
+                if (hasAnchor) {
+                    injectTvControls();
+                    return true;
+                }
+                return false;
+            });
+        },
+        () => {
+            initialized = false;
         }
-        return false;
-    });
+    );
 })();

@@ -6,6 +6,7 @@
     const DEFAULT_TMDB_TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIwYTk1NzRmZDcxMjRkNmI5ZTUyNjA4ZWEzNWQ2NzdiNCIsIm5iZiI6MTczNzU5MDQ2NC4zMjUsInN1YiI6IjY3OTE4NmMwZThiNjdmZjgzM2ZhNjM4OCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.kWqK74FSN41PZO7_ENZelydTtX0u2g6dCkAW0vFs4jU';
 
     const DEFAULT_SETTINGS = {
+        extensionEnabled: true,
         defaultProviderId: 'vidlink',
         openMode: 'studio', // 'studio' | 'modal' | 'direct_tab'
         openInNewTab: true,
@@ -225,6 +226,7 @@
             schema: 'demo-tmdb-streaming-backup-v1',
             exportedAt: new Date().toISOString(),
             settings: {
+                extensionEnabled: settings.extensionEnabled !== false,
                 defaultProviderId: settings.defaultProviderId,
                 openMode: settings.openMode,
                 openInNewTab: settings.openInNewTab,
@@ -244,6 +246,7 @@
         const valid = validateBackupPayload(raw);
         const currentSettings = await getSettings();
         const allowedKeys = [
+            'extensionEnabled',
             'defaultProviderId',
             'openMode',
             'openInNewTab',

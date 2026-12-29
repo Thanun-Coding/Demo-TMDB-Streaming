@@ -4,8 +4,11 @@ All notable changes to **Demo - TMDB Streaming** are documented here.
 
 ## [2.3.0] - 2026-12-29
 
+### Added
+- **Master Power ON/OFF Toggle:** One-click Power button right in the Popup header immediately enables or pauses the entire extension (live-hiding injected buttons on open TMDB/IMDb tabs without refreshing, plus pausing Ad-Shield and Stream Sniffer).
+
 ### Changed
-- **Scoped Stream Sniffer (TMDB / IMDb / Studio Player Only):** Restricted `webRequest` media capture and badge updates strictly to `player.html`, `themoviedb.org`, and `imdb.com` tabs so normal browsing on unrelated sites stays completely quiet with zero badge spam.
+- **Scoped Stream Sniffer (Studio Player Only):** Restricted `webRequest` media capture strictly to `player/player.html` and removed toolbar badge noise so normal browsing on unrelated websites stays 100% quiet.
 - **Popup Search Tab:** Replaced the Popup's `Streams` tab with a clean **TMDB Quick Search** tab (`All` / `Movies` / `TV Shows`). Click any result to open its official TMDB page, or click **Play** to launch Studio Player directly. (The full live Stream Sniffer & HLS/MP4 Downloader remains built into Studio Player.)
 
 ## [2.2.0] - 2026-12-29
