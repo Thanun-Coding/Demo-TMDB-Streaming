@@ -6,7 +6,7 @@
 
 **Pro Cinema Studio, Live M3U8/MP4 Stream Sniffer & Downloader, and Multi-Source Switcher directly on TMDB & IMDb.**
 
-![Version](https://img.shields.io/badge/version-2.2.0-00e5ff?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.3.0-00e5ff?style=for-the-badge)
 ![Manifest](https://img.shields.io/badge/Manifest-V3-7c4dff?style=for-the-badge)
 ![Browsers](https://img.shields.io/badge/Browsers-Chrome%20%7C%20Edge%20%7C%20Brave%20%7C%20Opera%20%7C%20Firefox-00e676?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-ff4081?style=for-the-badge)
@@ -30,8 +30,8 @@
       <img src="docs/assets/screenshot-popup-home.png" alt="Popup Home Tab" width="260" />
     </td>
     <td align="center" width="33%">
-      <strong>Live Tab Stream Sniffer</strong><br /><br />
-      <img src="docs/assets/screenshot-popup-streams.png" alt="Popup Streams Tab" width="260" />
+      <strong>TMDB Quick Search</strong><br /><br />
+      <img src="docs/assets/screenshot-popup-search.png" alt="Popup Search Tab" width="260" />
     </td>
     <td align="center" width="33%">
       <strong>API Switcher, Remote Sync &amp; Backup</strong><br /><br />
@@ -47,10 +47,12 @@
 - **Seamless TMDB & IMDb Integration:** Injects custom animated **Play Pro & Download** buttons, an **In-Page Theater Modal**, and a custom **Season/Episode Popover Picker** directly onto `themoviedb.org` and `imdb.com` movie & TV pages.
 - **9 Verified Live Stream Sources + Custom Servers:** Switch servers in 1 click without losing episode state (`VidLink Pro`, `VixSrc`, `VidSrc SH`, `VidFast`, `CineSrc`, `Vidy`, `AutoEmbed`, `2Embed`, `SuperEmbed`) or register your own URL templates (`{id}`, `{season}`, `{episode}`, `{imdb}`).
 - **Live Server Health Ping & Auto-Failover:** Click **Ping Servers** to test latency across all sources in parallel (green/amber/red indicators + exact `ms`), or press `N` (**Next Fast**) to jump to the next healthy server automatically.
-- **Real-Time Stream Sniffer & Built-In HLS/MP4 Downloader:**
+- **Real-Time Stream Sniffer & Built-In HLS/MP4 Downloader (TMDB / Studio Only):**
+  - Scoped strictly to **Studio Player, TMDB, and IMDb** tabs (never listens or spams badges on unrelated websites).
   - Captures `.m3u8`, `.mp4`, `.mkv`, `.webm`, `.mpd`, and `.vtt`/`.srt` subtitle URLs with `Referer` & `Origin` headers automatically.
   - Built-in **HLS Quality Inspector & 6-Thread Merger** supporting master variant selection (`1080p`/`720p`/`480p`), WebCrypto `AES-128` decryption, and Referer-spoofed browser downloads.
   - One-click pro CLI commands for `yt-dlp`, `FFmpeg`, and `N_m3u8DL-RE`.
+- **Popup Quick TMDB Search:** Instantly search any Movie or TV Show name from the Popup (`All` / `Movies` / `TV Shows`) — click a title to open its official TMDB page, or click **Play** to jump straight into Studio Player.
 - **Zero-Key Fallback + Custom TMDB API Switcher:** Works immediately out of the box, supports pasting your own free TMDB v4 Bearer Token or v3 API Key anytime under **Settings**, and falls back to same-origin TMDB DOM scraping if API access is unavailable.
 - **Remote Server List Sync & Safe JSON Backup:** Connect any `https://` raw JSON URL (see [`servers.sample.json`](servers.sample.json)) to hot-patch server domains or disable dead sources remotely, and export/import Watchlist, Continue Watching, and Custom Servers cleanly as `.json`.
 - **Cinema Lights-Out Mode & Ad-Shield:** Manifest V3 `declarativeNetRequest` pop-under blocker, optional iframe Sandbox toggle, and full keyboard control.
@@ -61,7 +63,7 @@
 
 ### Chrome / Edge / Brave / Opera / Vivaldi / Arc (Chromium)
 
-1. Download **`Demo-TMDB-Streaming-v2.2.0-chromium.zip`** from the Releases page (or clone this repo).
+1. Download **`Demo-TMDB-Streaming-v2.3.0-chromium.zip`** from the Releases page (or clone this repo).
 2. Extract the ZIP to a permanent folder on your computer.
 3. Open your browser's Extensions page:
    - **Chrome:** `chrome://extensions/`
@@ -73,7 +75,7 @@
 
 ### Firefox / Zen / Floorp / LibreWolf (Firefox 121+)
 
-1. Download **`Demo-TMDB-Streaming-v2.2.0-firefox.zip`** from the Releases page (built via `scripts/build-release.ps1`).
+1. Download **`Demo-TMDB-Streaming-v2.3.0-firefox.zip`** from the Releases page (built via `scripts/build-release.ps1`).
 2. For temporary testing: open `about:debugging#/runtime/this-firefox` → click **Load Temporary Add-on...** → select the `.zip` file (or extracted `manifest.json`).
 3. For permanent installation on Firefox Developer Edition / Nightly / LibreWolf / Zen: set `xpinstall.signatures.required` to `false` in `about:config`, then install from `about:addons` → gear icon → **Install Add-on From File...**.
 
@@ -133,8 +135,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
 ```
 
 This generates clean runtime-only packages inside `dist/`:
-- `dist/Demo-TMDB-Streaming-v2.2.0-chromium.zip`
-- `dist/Demo-TMDB-Streaming-v2.2.0-firefox.zip`
+- `dist/Demo-TMDB-Streaming-v2.3.0-chromium.zip`
+- `dist/Demo-TMDB-Streaming-v2.3.0-firefox.zip`
 - `dist/SHA256SUMS.txt`
 
 ---
@@ -146,7 +148,7 @@ This generates clean runtime-only packages inside `dist/`:
 ├── background/              # Service worker: TMDB proxy, live sniffer, health probe, DNR
 ├── content/                 # TMDB & IMDb page injectors, Zero-Key fallback, Cinema Modal
 ├── player/                  # Dedicated Cinema Studio Player & HLS/MP4 Downloader UI
-├── popup/                   # 3-tab Dark Cinema Popup (Home, Streams, Settings)
+├── popup/                   # 3-tab Dark Cinema Popup (Home, Search, Settings)
 ├── rules/                   # Manifest V3 declarativeNetRequest Ad & Pop-Up Shield rules
 ├── shared/                  # Provider registry, storage/backup layer, HLS engine
 ├── icons/                   # Custom neon cinema icon set (16 / 48 / 128 px)

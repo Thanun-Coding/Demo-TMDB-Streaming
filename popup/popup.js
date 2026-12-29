@@ -3,27 +3,30 @@
 
     const Providers = globalThis.CineForgeProviders;
     const Storage = globalThis.CineForgeStorage;
-    const HLS = globalThis.CineForgeHLS;
+
+    const TMDB_IMG = 'https://image.tmdb.org/t/p/';
 
     const state = {
         settings: null,
         activeTab: 'home',
         librarySub: 'history',
-        activeBrowserTabId: null,
-        activeTabTitle: 'Stream_Video',
-        streams: []
+        searchKind: 'all',
+        searchQuery: '',
+        searchResults: [],
+        searchTimer: null
     };
 
     const el = {
         apiModeMini: document.getElementById('api-mode-mini'),
         liveSrvCount: document.getElementById('live-srv-count'),
         tabNav: document.getElementById('tab-nav'),
-        streamBadge: document.getElementById('popup-stream-badge'),
         librarySubtabs: document.getElementById('library-subtabs'),
         libraryList: document.getElementById('library-list'),
-        streamsList: document.getElementById('popup-streams-list'),
-        btnRefreshStreams: document.getElementById('btn-popup-refresh-streams'),
-        btnClearStreams: document.getElementById('btn-popup-clear-streams'),
+        searchInput: document.getElementById('search-input'),
+        btnClearSearch: document.getElementById('btn-clear-search'),
+        searchTypeFilter: document.getElementById('search-type-filter'),
+        btnSearchWeb: document.getElementById('btn-search-web'),
+        searchResultsList: document.getElementById('search-results-list'),
         apiStatusPill: document.getElementById('api-status-pill'),
         tokenInput: document.getElementById('tmdb-token-input'),
         btnToggleTokenVis: document.getElementById('btn-toggle-token-vis'),
@@ -80,15 +83,6 @@
         });
     }
 
-    async function copyText(text, label) {
-        try {
-            await navigator.clipboard.writeText(text);
-            showToast(`${label} copied!`);
-        } catch (_) {
-            showToast('Clipboard copy failed', true);
-        }
-    }
-
     function switchTab(tabName) {
         state.activeTab = tabName;
         el.tabNav.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -98,7 +92,9 @@
             panel.classList.toggle('active', panel.id === `panel-${tabName}`);
         });
         if (tabName === 'home') renderLibrary();
-        if (tabName === 'streams') refreshActiveTabStreams();
+        if (tabName === 'search') {
+            setTimeout(() => el.searchInput && el.searchInput.focus(), 40);
+        }
     }
 
     // ==================== LIBRARY (CONTINUE WATCHING & WATCHLIST) ====================
@@ -112,7 +108,7 @@
         if (!list.length) {
             el.libraryList.innerHTML = `<div class="empty-box">${
                 state.librarySub === 'history'
-                    ? 'No watch history yet. Open TMDB or IMDb above and click Play Pro & Download on any movie or TV series!'
+                    ? 'No watch history yet. Open TMDB or IMDb above — or use the Search tab — to watch any movie or TV series!'
                     : 'Your Watchlist is empty. Click Save inside the Studio Player.'
             }</div>`;
             return;
@@ -146,6 +142,7 @@
                     id: item.id,
                     season: item.season || 1,
                     episode: item.episode || 1,
+                    title: item.title,
                     providerId: item.providerId || state.settings.defaultProviderId,
                     openInNewTab: true
                 });
@@ -165,82 +162,129 @@
         });
     }
 
-    // ==================== LIVE TAB STREAMS ====================
+    // ==================== TMDB QUICK SEARCH ====================
 
-    function renderPopupStreams() {
-        const count = state.streams.filter((s) => s.kind !== 'subtitle').length || state.streams.length;
-        el.streamBadge.hidden = count === 0;
-        el.streamBadge.textContent = count > 99 ? '99+' : String(count);
+    function renderSearchPlaceholder() {
+        el.searchResultsList.innerHTML = `
+            <div class="empty-box search-placeholder">
+                <div class="search-empty-title">Quick TMDB Search</div>
+                <div>Type any movie or series name above. Click a result to open its official TMDB page, or click <strong>Play</strong> to jump straight into Studio Player.</div>
+            </div>
+        `;
+    }
 
-        el.streamsList.innerHTML = '';
-        if (!state.streams.length) {
-            el.streamsList.innerHTML = '<div class="empty-box">No streams captured on this tab yet.<br>Play any video on the active tab to automatically capture M3U8, MP4, or subtitle links.</div>';
+    function renderSearchResults() {
+        if (!state.searchQuery) {
+            renderSearchPlaceholder();
             return;
         }
 
-        state.streams.forEach((stream) => {
-            const card = document.createElement('div');
-            card.className = 'p-stream-card';
-            const host = (() => {
-                try { return new URL(stream.url).hostname; } catch (_) { return 'stream'; }
-            })();
-            const cmds = HLS.buildDownloadCommands(stream, state.activeTabTitle);
+        const filtered = state.searchResults.filter((item) => {
+            const type = item.media_type === 'tv' || (!item.title && item.name) ? 'tv' : 'movie';
+            if (state.searchKind === 'movie') return type === 'movie';
+            if (state.searchKind === 'tv') return type === 'tv';
+            return true;
+        });
 
-            card.innerHTML = `
-                <div class="p-stream-top">
-                    <span class="p-kind"></span>
-                    <span class="p-host"></span>
-                </div>
-                <div class="p-url"></div>
-                <div class="p-stream-btns">
-                    <button class="p-act-btn dl" data-a="dl">${stream.kind === 'hls' ? 'Copy yt-dlp' : '⬇ Download'}</button>
-                    <button class="p-act-btn" data-a="ff">FFmpeg</button>
-                    <button class="p-act-btn" data-a="url">Copy URL</button>
+        el.searchResultsList.innerHTML = '';
+        if (!filtered.length) {
+            el.searchResultsList.innerHTML = `
+                <div class="empty-box">
+                    No matching ${state.searchKind === 'all' ? 'movies or TV shows' : state.searchKind} found for "${state.searchQuery}".
                 </div>
             `;
-            card.querySelector('.p-kind').textContent = stream.label || stream.kind.toUpperCase();
-            card.querySelector('.p-host').textContent = stream.contentLength ? HLS.formatBytes(stream.contentLength) : host;
-            card.querySelector('.p-url').textContent = stream.url;
+            return;
+        }
 
-            card.querySelector('[data-a="dl"]').addEventListener('click', async () => {
-                if (stream.kind === 'hls' || stream.kind === 'dash') {
-                    copyText(cmds.ytdlp, 'yt-dlp command');
-                } else {
-                    try {
-                        await sendBg({
-                            action: 'DOWNLOAD_DIRECT',
-                            url: stream.url,
-                            filename: state.activeTabTitle,
-                            ext: stream.ext || 'mp4',
-                            referer: stream.referer || '',
-                            origin: stream.origin || '',
-                            saveAs: true
-                        });
-                        showToast('Download started!');
-                    } catch (err) {
-                        showToast(`Direct DL failed: ${err.message}`, true);
-                    }
-                }
+        filtered.slice(0, 15).forEach((item) => {
+            const type = item.media_type === 'tv' || (!item.title && item.name) ? 'tv' : 'movie';
+            const title = item.title || item.name || 'Untitled';
+            const year = (item.release_date || item.first_air_date || '').slice(0, 4);
+            const rating = item.vote_average ? item.vote_average.toFixed(1) : '';
+            const poster = item.poster_path
+                ? (item.poster_path.startsWith('http') || item.poster_path.startsWith('data:')
+                    ? item.poster_path
+                    : `${TMDB_IMG}w185${item.poster_path}`)
+                : '';
+
+            const card = document.createElement('div');
+            card.className = 'sr-card';
+            card.title = `Open ${title} on TMDB.org`;
+            card.innerHTML = `
+                <img class="sr-poster" alt="" loading="lazy">
+                <div class="sr-info">
+                    <div class="sr-title"></div>
+                    <div class="sr-meta">
+                        <span class="sr-kind ${type}"></span>
+                        <span class="sr-year"></span>
+                        ${rating ? `<span class="sr-rating">★ ${rating}</span>` : ''}
+                    </div>
+                </div>
+                <button class="sr-play-btn" type="button" title="Open in Studio Player">▶ Play</button>
+            `;
+
+            const img = card.querySelector('.sr-poster');
+            if (poster) img.src = poster;
+            card.querySelector('.sr-title').textContent = title;
+            card.querySelector('.sr-kind').textContent = type === 'tv' ? 'TV' : 'MOVIE';
+            card.querySelector('.sr-year').textContent = year || 'TMDB';
+
+            // Click card -> open official TMDB page so user can browse & click Watch/Download there
+            card.addEventListener('click', (e) => {
+                if (e.target.closest('.sr-play-btn')) return;
+                chrome.tabs.create({ url: `https://www.themoviedb.org/${type}/${item.id}` });
             });
-            card.querySelector('[data-a="ff"]').addEventListener('click', () => copyText(cmds.ffmpeg, 'FFmpeg command'));
-            card.querySelector('[data-a="url"]').addEventListener('click', () => copyText(stream.url, 'Stream URL'));
 
-            el.streamsList.appendChild(card);
+            // Quick Play button -> jump directly into Studio Player & Downloader
+            card.querySelector('.sr-play-btn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                sendBg({
+                    action: 'OPEN_STUDIO_PLAYER',
+                    type,
+                    id: String(item.id),
+                    season: 1,
+                    episode: 1,
+                    title,
+                    providerId: state.settings.defaultProviderId,
+                    openInNewTab: true
+                });
+            });
+
+            el.searchResultsList.appendChild(card);
         });
     }
 
-    async function refreshActiveTabStreams() {
+    async function runTmdbSearch(query) {
+        const clean = String(query || '').trim();
+        state.searchQuery = clean;
+        el.btnSearchWeb.hidden = !clean;
+
+        if (!clean) {
+            state.searchResults = [];
+            renderSearchPlaceholder();
+            return;
+        }
+
+        el.searchResultsList.innerHTML = '<div class="empty-box">Searching TMDB...</div>';
         try {
-            const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-            const activeTab = tabs[0];
-            if (!activeTab) return;
-            state.activeBrowserTabId = activeTab.id;
-            state.activeTabTitle = HLS.sanitizeFilename((activeTab.title || 'TMDB_Stream').replace(/\s*—\s*Demo - TMDB Streaming.*/i, ''));
-            const res = await sendBg({ action: 'GET_TAB_STREAMS', tabId: activeTab.id });
-            state.streams = Array.isArray(res.streams) ? res.streams : [];
-            renderPopupStreams();
-        } catch (_) {
-            // Ignore
+            const data = await sendBg({ action: 'TMDB_SEARCH', query: clean });
+            state.searchResults = (data.results || []).filter(
+                (r) => r.media_type === 'movie' || r.media_type === 'tv'
+            );
+            renderSearchResults();
+        } catch (err) {
+            el.searchResultsList.innerHTML = `
+                <div class="empty-box">
+                    <div style="color:#ff9eb8;margin-bottom:10px;">TMDB API unavailable (${err.message}).</div>
+                    <button class="action-pill primary" id="btn-fallback-tmdb-search" type="button" style="padding:0 14px;">Search "${clean}" on TMDB.org ↗</button>
+                </div>
+            `;
+            const fbBtn = document.getElementById('btn-fallback-tmdb-search');
+            if (fbBtn) {
+                fbBtn.addEventListener('click', () => {
+                    chrome.tabs.create({ url: `https://www.themoviedb.org/search?query=${encodeURIComponent(clean)}` });
+                });
+            }
         }
     }
 
@@ -354,19 +398,46 @@
             renderLibrary();
         });
 
-        el.btnRefreshStreams.addEventListener('click', () => {
-            refreshActiveTabStreams();
-            showToast('Streams refreshed');
+        // Search tab events
+        el.searchInput.addEventListener('input', () => {
+            const val = el.searchInput.value.trim();
+            el.btnClearSearch.hidden = !val;
+            clearTimeout(state.searchTimer);
+            state.searchTimer = setTimeout(() => runTmdbSearch(val), 320);
         });
 
-        el.btnClearStreams.addEventListener('click', async () => {
-            if (state.activeBrowserTabId !== null) {
-                await sendBg({ action: 'CLEAR_TAB_STREAMS', tabId: state.activeBrowserTabId }).catch(() => {});
+        el.searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                clearTimeout(state.searchTimer);
+                runTmdbSearch(el.searchInput.value.trim());
             }
-            state.streams = [];
-            renderPopupStreams();
         });
 
+        el.btnClearSearch.addEventListener('click', () => {
+            el.searchInput.value = '';
+            el.btnClearSearch.hidden = true;
+            state.searchQuery = '';
+            state.searchResults = [];
+            el.btnSearchWeb.hidden = true;
+            renderSearchPlaceholder();
+            el.searchInput.focus();
+        });
+
+        el.searchTypeFilter.addEventListener('click', (e) => {
+            const btn = e.target.closest('.seg-btn');
+            if (!btn) return;
+            state.searchKind = btn.dataset.kind || 'all';
+            el.searchTypeFilter.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+            renderSearchResults();
+        });
+
+        el.btnSearchWeb.addEventListener('click', () => {
+            if (state.searchQuery) {
+                chrome.tabs.create({ url: `https://www.themoviedb.org/search?query=${encodeURIComponent(state.searchQuery)}` });
+            }
+        });
+
+        // Settings events
         el.btnToggleTokenVis.addEventListener('click', () => {
             el.tokenInput.type = el.tokenInput.type === 'password' ? 'text' : 'password';
         });
@@ -437,7 +508,7 @@
 
         bindSwitch(el.swNewTab, 'openInNewTab', 'New Tab');
         bindSwitch(el.swAdShield, 'adShieldEnabled', 'Ad-Shield');
-        bindSwitch(el.swSniffer, 'snifferEnabled', 'Stream Sniffer');
+        bindSwitch(el.swSniffer, 'snifferEnabled', 'Studio Stream Sniffer');
 
         el.btnAddCustomSrv.addEventListener('click', async () => {
             const name = el.customSrvName.value.trim();
@@ -461,7 +532,6 @@
             showToast(`Added custom server: ${name}`);
         });
 
-        // Remote Server List Auto-Sync
         el.btnSyncRemote.addEventListener('click', async () => {
             const url = el.remoteUrlInput.value.trim();
             if (!/^https:\/\//i.test(url)) {
@@ -490,7 +560,6 @@
             showToast('Remote Server List disconnected');
         });
 
-        // Export / Import Backup JSON
         el.btnExportBackup.addEventListener('click', async () => {
             try {
                 const payload = await Storage.exportBackupPayload();
@@ -532,13 +601,6 @@
                 showToast(`Import failed: ${err.message}`, true);
             }
         });
-
-        chrome.runtime.onMessage.addListener((msg) => {
-            if (msg && msg.action === 'STREAMS_UPDATED' && msg.tabId === state.activeBrowserTabId) {
-                state.streams = Array.isArray(msg.streams) ? msg.streams : [];
-                renderPopupStreams();
-            }
-        });
     }
 
     async function init() {
@@ -547,7 +609,6 @@
         await refreshApiUi();
         bindEvents();
         renderLibrary();
-        refreshActiveTabStreams();
     }
 
     init();

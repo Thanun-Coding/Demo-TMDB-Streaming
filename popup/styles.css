@@ -551,6 +551,128 @@ body {
     background: rgba(255, 64, 129, 0.14);
 }
 
+/* Search Tab Controls & Result Cards */
+.search-bar-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.search-filter {
+    flex: 1;
+}
+
+.search-results-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.search-empty-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--text-main);
+    margin-bottom: 6px;
+}
+
+.search-placeholder strong {
+    color: var(--cyan);
+}
+
+.sr-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border-radius: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-soft);
+    cursor: pointer;
+    transition: border-color 0.2s ease, transform 0.2s var(--ease), background 0.2s ease;
+}
+
+.sr-card:hover {
+    border-color: var(--cyan);
+    transform: translateX(2px);
+    background: rgba(20, 30, 58, 0.9);
+}
+
+.sr-poster {
+    width: 42px;
+    height: 62px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: linear-gradient(135deg, #101830, #1b2444);
+    flex-shrink: 0;
+}
+
+.sr-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.sr-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sr-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 10.5px;
+    color: var(--text-sub);
+    font-weight: 600;
+}
+
+.sr-kind {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(0, 229, 255, 0.16);
+    color: var(--cyan);
+    border: 1px solid rgba(0, 229, 255, 0.3);
+    text-transform: uppercase;
+}
+
+.sr-kind.tv {
+    background: rgba(124, 77, 255, 0.2);
+    color: #cdb9ff;
+    border-color: rgba(124, 77, 255, 0.4);
+}
+
+.sr-rating {
+    color: #ffca28;
+    font-weight: 700;
+}
+
+.sr-play-btn {
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 9px;
+    border: none;
+    background: linear-gradient(135deg, #00d4ff, #7c4dff);
+    color: #fff;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0, 212, 255, 0.25);
+    transition: transform 0.18s var(--ease), box-shadow 0.18s ease;
+}
+
+.sr-play-btn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 6px 16px rgba(124, 77, 255, 0.42);
+}
+
 /* Streams Tab */
 .streams-toolbar {
     display: flex;

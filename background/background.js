@@ -14,8 +14,55 @@ const REMOTE_SYNC_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 // In-memory hot cache mirrored into chrome.storage.session for MV3 worker wake resilience
 const tabStreams = new Map();
+const tabUrls = new Map();
 const pendingReqHeaders = new Map();
 let snifferEnabledCache = true;
+
+function isAllowedSnifferUrl(urlStr) {
+    if (!urlStr || typeof urlStr !== 'string') return false;
+    try {
+        const playerPrefix = chrome.runtime.getURL('player/player.html');
+        if (urlStr.startsWith(playerPrefix)) return true;
+        const parsed = new URL(urlStr);
+        const host = parsed.hostname.toLowerCase();
+        return host === 'www.themoviedb.org'
+            || host === 'themoviedb.org'
+            || host === 'www.imdb.com'
+            || host === 'imdb.com';
+    } catch (_) {
+        return false;
+    }
+}
+
+function hydrateOpenTabUrls() {
+    if (!chrome.tabs || !chrome.tabs.query) return;
+    chrome.tabs.query({}, (tabs) => {
+        if (chrome.runtime.lastError || !Array.isArray(tabs)) return;
+        tabs.forEach((t) => {
+            if (t && t.id !== undefined && t.url) {
+                tabUrls.set(t.id, t.url);
+            }
+        });
+    });
+}
+
+function verifyTabAllowedForSniffer(tabId, onAllowed) {
+    if (tabId < 0) return;
+    if (tabUrls.has(tabId)) {
+        if (isAllowedSnifferUrl(tabUrls.get(tabId))) {
+            onAllowed();
+        }
+        return;
+    }
+    if (!chrome.tabs || !chrome.tabs.get) return;
+    chrome.tabs.get(tabId, (tab) => {
+        if (chrome.runtime.lastError || !tab || !tab.url) return;
+        tabUrls.set(tabId, tab.url);
+        if (isAllowedSnifferUrl(tab.url)) {
+            onAllowed();
+        }
+    });
+}
 
 function sessionStorageGet(keys) {
     return new Promise((resolve) => {
@@ -139,6 +186,7 @@ async function probeSingleProvider(provider, sampleParams) {
 }
 
 async function initServiceWorker() {
+    hydrateOpenTabUrls();
     const settings = await Storage.getSettings();
     snifferEnabledCache = settings.snifferEnabled !== false;
     await syncAdShieldRules(settings.adShieldEnabled !== false);
@@ -264,6 +312,7 @@ function attachWebRequestListeners() {
 
     const onBeforeSend = (details) => {
         if (!snifferEnabledCache || details.tabId < 0) return;
+        if (tabUrls.has(details.tabId) && !isAllowedSnifferUrl(tabUrls.get(details.tabId))) return;
         const referer = extractHeaderValue(details.requestHeaders, 'referer');
         const origin = extractHeaderValue(details.requestHeaders, 'origin');
         const userAgent = extractHeaderValue(details.requestHeaders, 'user-agent');
@@ -285,25 +334,31 @@ function attachWebRequestListeners() {
 
         const classified = HLS.classifyStreamUrl(details.url, '');
         if (classified) {
-            recordSniffedStream(details.tabId, {
-                id: `${details.tabId}_${details.requestId}`,
-                url: details.url,
-                kind: classified.kind,
-                label: classified.label,
-                ext: classified.ext,
-                priority: classified.priority,
-                referer: referer || details.initiator || '',
-                origin: origin || details.initiator || '',
-                userAgent,
-                initiator: details.initiator || '',
-                contentType: '',
-                contentLength: 0
+            verifyTabAllowedForSniffer(details.tabId, () => {
+                recordSniffedStream(details.tabId, {
+                    id: `${details.tabId}_${details.requestId}`,
+                    url: details.url,
+                    kind: classified.kind,
+                    label: classified.label,
+                    ext: classified.ext,
+                    priority: classified.priority,
+                    referer: referer || details.initiator || '',
+                    origin: origin || details.initiator || '',
+                    userAgent,
+                    initiator: details.initiator || '',
+                    contentType: '',
+                    contentLength: 0
+                });
             });
         }
     };
 
     const onHeadersRec = (details) => {
         if (!snifferEnabledCache || details.tabId < 0) return;
+        if (tabUrls.has(details.tabId) && !isAllowedSnifferUrl(tabUrls.get(details.tabId))) {
+            pendingReqHeaders.delete(details.requestId);
+            return;
+        }
         const reqMeta = pendingReqHeaders.get(details.requestId) || {};
         pendingReqHeaders.delete(details.requestId);
 
@@ -320,19 +375,21 @@ function attachWebRequestListeners() {
             return;
         }
 
-        recordSniffedStream(details.tabId, {
-            id: `${details.tabId}_${details.requestId}`,
-            url: details.url,
-            kind: classified.kind,
-            label: classified.label,
-            ext: classified.ext,
-            priority: classified.priority,
-            referer: reqMeta.referer || details.initiator || '',
-            origin: reqMeta.origin || details.initiator || '',
-            userAgent: reqMeta.userAgent || '',
-            initiator: details.initiator || '',
-            contentType,
-            contentLength
+        verifyTabAllowedForSniffer(details.tabId, () => {
+            recordSniffedStream(details.tabId, {
+                id: `${details.tabId}_${details.requestId}`,
+                url: details.url,
+                kind: classified.kind,
+                label: classified.label,
+                ext: classified.ext,
+                priority: classified.priority,
+                referer: reqMeta.referer || details.initiator || '',
+                origin: reqMeta.origin || details.initiator || '',
+                userAgent: reqMeta.userAgent || '',
+                initiator: details.initiator || '',
+                contentType,
+                contentLength
+            });
         });
     };
 
@@ -359,7 +416,14 @@ function attachWebRequestListeners() {
 
 attachWebRequestListeners();
 
+chrome.tabs.onCreated.addListener((tab) => {
+    if (tab && tab.id !== undefined && (tab.url || tab.pendingUrl)) {
+        tabUrls.set(tab.id, tab.url || tab.pendingUrl);
+    }
+});
+
 chrome.tabs.onRemoved.addListener((tabId) => {
+    tabUrls.delete(tabId);
     if (tabStreams.delete(tabId)) {
         persistTabStreams();
     }
@@ -367,6 +431,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     if (changeInfo.url) {
+        tabUrls.set(tabId, changeInfo.url);
         tabStreams.set(tabId, []);
         updateTabBadge(tabId, 0);
         persistTabStreams();
@@ -524,6 +589,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 const id = encodeURIComponent(String(msg.id));
                 const season = encodeURIComponent(String(msg.season));
                 return tmdbFetch(`/tv/${id}/season/${season}`);
+            }
+            case 'TMDB_SEARCH': {
+                const query = String(msg.query || '').trim();
+                if (!query) return { results: [] };
+                return tmdbFetch('/search/multi', { query, include_adult: false, page: msg.page || 1 });
             }
             case 'TMDB_FIND_IMDB': {
                 const imdbId = encodeURIComponent(String(msg.imdbId || ''));

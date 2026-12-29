@@ -2,6 +2,12 @@
 
 All notable changes to **Demo - TMDB Streaming** are documented here.
 
+## [2.3.0] - 2026-12-29
+
+### Changed
+- **Scoped Stream Sniffer (TMDB / IMDb / Studio Player Only):** Restricted `webRequest` media capture and badge updates strictly to `player.html`, `themoviedb.org`, and `imdb.com` tabs so normal browsing on unrelated sites stays completely quiet with zero badge spam.
+- **Popup Search Tab:** Replaced the Popup's `Streams` tab with a clean **TMDB Quick Search** tab (`All` / `Movies` / `TV Shows`). Click any result to open its official TMDB page, or click **Play** to launch Studio Player directly. (The full live Stream Sniffer & HLS/MP4 Downloader remains built into Studio Player.)
+
 ## [2.2.0] - 2026-12-29
 
 ### Added
