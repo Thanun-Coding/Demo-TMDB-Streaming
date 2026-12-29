@@ -1,0 +1,18 @@
+# Packaged release archives (publish via GitHub Releases)
+dist/
+
+# Chrome auto-generated DNR indexed ruleset cache
+_metadata/
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+.vscode/
+.idea/
+
+# Local secrets / environment
+.env
+.env.local

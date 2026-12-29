@@ -1,0 +1,20 @@
+{
+  "version": "2026.12.29",
+  "disableIds": [],
+  "providers": [
+    {
+      "id": "vidlink",
+      "name": "VidLink Pro",
+      "badge": "4K",
+      "movieUrl": "https://vidlink.pro/movie/{id}?primaryColor=00e5ff&secondaryColor=7c4dff&title=true&poster=true&nextbutton=true",
+      "tvUrl": "https://vidlink.pro/tv/{id}/{season}/{episode}?primaryColor=00e5ff&secondaryColor=7c4dff&title=true&poster=true&nextbutton=true"
+    },
+    {
+      "id": "vixsrc",
+      "name": "VixSrc",
+      "badge": "FAST",
+      "movieUrl": "https://vixsrc.to/movie/{id}?autoPlay=true&lang=en",
+      "tvUrl": "https://vixsrc.to/tv/{id}/{season}/{episode}?autoPlay=true&lang=en"
+    }
+  ]
+}
