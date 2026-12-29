@@ -398,7 +398,24 @@
         const setMasterPower = async (nextEnabled) => {
             state.settings = await Storage.saveSettings({ extensionEnabled: Boolean(nextEnabled) });
             renderMasterPowerState();
-            showToast(nextEnabled ? 'Extension ON' : 'Extension OFF (Paused)');
+            showToast(nextEnabled ? 'Extension ON — Reloading...' : 'Extension OFF — Reloading...');
+            // Give the service worker a brief moment to sync DNR/sniffer state before reloading the active tab
+            setTimeout(async () => {
+                try {
+                    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+                    const activeTab = tabs && tabs[0];
+                    if (
+                        activeTab
+                        && activeTab.id !== undefined
+                        && activeTab.url
+                        && /^(https?:|chrome-extension:|moz-extension:)/i.test(activeTab.url)
+                    ) {
+                        chrome.tabs.reload(activeTab.id);
+                    }
+                } catch (_) {
+                    // Ignore non-reloadable internal tabs
+                }
+            }, 120);
         };
 
         el.btnMasterPower.addEventListener('click', () => {
