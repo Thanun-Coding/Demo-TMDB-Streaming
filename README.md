@@ -6,7 +6,7 @@
 
 **Pro Cinema Studio, Live M3U8/MP4 Stream Sniffer & Downloader, and Multi-Source Switcher directly on TMDB & IMDb.**
 
-![Version](https://img.shields.io/badge/version-2.3.0-00e5ff?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-1.1.0-00e5ff?style=for-the-badge)
 ![Manifest](https://img.shields.io/badge/Manifest-V3-7c4dff?style=for-the-badge)
 ![Browsers](https://img.shields.io/badge/Browsers-Chrome%20%7C%20Edge%20%7C%20Brave%20%7C%20Opera%20%7C%20Firefox-00e676?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-ff4081?style=for-the-badge)
@@ -63,7 +63,7 @@
 
 ### Chrome / Edge / Brave / Opera / Vivaldi / Arc (Chromium)
 
-1. Download **`Demo-TMDB-Streaming-v2.3.0-chromium.zip`** from the Releases page (or clone this repo).
+1. Download **`Demo-TMDB-Streaming-v1.1.0-chromium.zip`** from the Releases page (or clone this repo).
 2. Extract the ZIP to a permanent folder on your computer.
 3. Open your browser's Extensions page:
    - **Chrome:** `chrome://extensions/`
@@ -75,7 +75,7 @@
 
 ### Firefox / Zen / Floorp / LibreWolf (Firefox 121+)
 
-1. Download **`Demo-TMDB-Streaming-v2.3.0-firefox.zip`** from the Releases page (built via `scripts/build-release.ps1`).
+1. Download **`Demo-TMDB-Streaming-v1.1.0-firefox.zip`** from the Releases page (built via `scripts/build-release.ps1`).
 2. For temporary testing: open `about:debugging#/runtime/this-firefox` → click **Load Temporary Add-on...** → select the `.zip` file (or extracted `manifest.json`).
 3. For permanent installation on Firefox Developer Edition / Nightly / LibreWolf / Zen: set `xpinstall.signatures.required` to `false` in `about:config`, then install from `about:addons` → gear icon → **Install Add-on From File...**.
 
@@ -135,8 +135,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
 ```
 
 This generates clean runtime-only packages inside `dist/`:
-- `dist/Demo-TMDB-Streaming-v2.3.0-chromium.zip`
-- `dist/Demo-TMDB-Streaming-v2.3.0-firefox.zip`
+- `dist/Demo-TMDB-Streaming-v1.1.0-chromium.zip`
+- `dist/Demo-TMDB-Streaming-v1.1.0-firefox.zip`
 - `dist/SHA256SUMS.txt`
 
 ---
